@@ -1,0 +1,29 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/tuppr.home-operations.com/talosupgrade_v1alpha1.json
+apiVersion: tuppr.home-operations.com/v1alpha1
+kind: TalosUpgrade
+metadata:
+  name: talos
+spec:
+  talos:
+    # renovate: datasource=custom.talos-factory depName=siderolabs/talos
+    version: v1.14.7
+  policy:
+    rebootMode: powercycle
+  healthChecks:
+    - apiVersion: v1
+      kind: Node
+      expr: status.conditions.filter(c, c.type == "Ready").all(c, c.status == "True")
+      description: all nodes Ready
+    - apiVersion: longhorn.io/v1beta2
+      kind: Engine
+      namespace: longhorn-system
+      expr: status.currentState == 'Running'
+  silences:
+    - matchers:
+        - name: alertname
+          value: Watchdog
+          matchType: "!="
+        - name: alertgroup
+          value: tuppr.*
+          matchType: "!~"
