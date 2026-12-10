@@ -71,6 +71,100 @@ spec:
       grafana:
         host: https://grafana.${SECRET_DOMAIN}
         datasource: prometheus
+    alertmanager:
+      config:
+        route:
+          receiver: pushover
+          group_by: ["alertname", "cluster", "job"]
+          group_interval: 5m
+          group_wait: 1m
+          repeat_interval: 12h
+          routes:
+            - receiver: blackhole
+              matchers: ['alertname = "InfoInhibitor"']
+            - receiver: buddy-heartbeat
+              matchers: ['alertname = "Watchdog"']
+              group_interval: 2m
+              group_wait: 0s
+              repeat_interval: 2m30s
+            - receiver: pushover
+              matchers: ['severity = "critical"']
+        inhibit_rules:
+          - equal: ["alertname", "namespace"]
+            source_matchers:
+              [
+                'severity = "critical"',
+                'alertname !~ "NetworkReceiveErrors|SwitchPortReceiveErrors"',
+              ]
+            target_matchers: ['severity = "warning"']
+          - equal: ["alertname", "namespace", "instance", "device", "ifName"]
+            source_matchers:
+              [
+                'severity = "critical"',
+                'alertname =~ "NetworkReceiveErrors|SwitchPortReceiveErrors"',
+              ]
+            target_matchers: ['severity = "warning"']
+        receivers:
+          - name: blackhole
+          - name: buddy-heartbeat
+            webhook_configs:
+              - url_file: /etc/vm/secrets/alertmanager-secret/BUDDY_HEARTBEAT_URL
+                http_config:
+                  authorization:
+                    credentials_file: /etc/vm/secrets/alertmanager-secret/BUDDY_HEARTBEAT_TOKEN
+          - name: pushover
+            pushover_configs:
+              - html: true
+                message: |-
+                  {{- range .Alerts }}
+                    {{- if ne .Annotations.description "" }}
+                      {{ .Annotations.description }}
+                    {{- else if ne .Annotations.summary "" }}
+                      {{ .Annotations.summary }}
+                    {{- else if ne .Annotations.message "" }}
+                      {{ .Annotations.message }}
+                    {{- else }}
+                      Alert description not available
+                    {{- end }}
+                    {{- if gt (len .Labels.SortedPairs) 0 }}
+                      <small>
+                        {{- range .Labels.SortedPairs }}
+                          <b>{{ .Name }}:</b> {{ .Value }}
+                        {{- end }}
+                      </small>
+                    {{- end }}
+                  {{- end }}
+                priority: |-
+                  {{ if eq .Status "firing" }}1{{ else }}0{{ end }}
+                sound: gamelan
+                title: >-
+                  [{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }}
+                token_file: /etc/vm/secrets/alertmanager-secret/ALERTMANAGER_PUSHOVER_TOKEN
+                ttl: 24h
+                url_title: View in Alertmanager
+                user_key_file: /etc/vm/secrets/alertmanager-secret/PUSHOVER_USER_KEY
+      monzoTemplate:
+        enabled: false
+      route:
+        enabled: true
+        hostnames:
+          - alertmanager.${SECRET_DOMAIN}
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+      spec:
+        externalURL: https://alertmanager.${SECRET_DOMAIN}
+        image:
+          repository: prometheus/alertmanager
+        secrets:
+          - alertmanager-secret
+        storage:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: longhorn
+              resources:
+                requests:
+                  storage: 1Gi
     vmagent:
       spec:
         # On another node, vmagent keeps scraping into its queue while the vmsingle node restarts
