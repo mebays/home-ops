@@ -9,8 +9,9 @@ spec:
   path: ./kubernetes/apps/tuppr-system/tuppr/app
   prune: true
   sourceRef:
-    kind: ExternalArtifact
-    name: tuppr
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
   targetNamespace: tuppr-system
   wait: true
 ---
@@ -26,6 +27,7 @@ spec:
   path: ./kubernetes/apps/tuppr-system/tuppr/upgrades
   prune: true
   sourceRef:
-    kind: ExternalArtifact
-    name: tuppr
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
   targetNamespace: tuppr-system
