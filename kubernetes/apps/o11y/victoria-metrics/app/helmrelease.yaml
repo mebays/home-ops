@@ -71,6 +71,27 @@ spec:
       grafana:
         host: https://grafana.${SECRET_DOMAIN}
         datasource: prometheus
+    alertmanager:
+      monzoTemplate:
+        enabled: false
+      route:
+        enabled: true
+        hostnames:
+          - alertmanager.${SECRET_DOMAIN}
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+      spec:
+        externalURL: https://alertmanager.${SECRET_DOMAIN}
+        image:
+          repository: prometheus/alertmanager
+        storage:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: longhorn
+              resources:
+                requests:
+                  storage: 1Gi
     vmagent:
       spec:
         # On another node, vmagent keeps scraping into its queue while the vmsingle node restarts
