@@ -12,7 +12,7 @@ spec:
   values:
     logLevel: 1
     prometheus:
-      url: http://prometheus-operated.{{ .Release.Namespace }}.svc.cluster.local
+      url: http://vmsingle-victoria-metrics.{{ .Release.Namespace }}.svc.cluster.local
     rules:
       default: false
       external:
